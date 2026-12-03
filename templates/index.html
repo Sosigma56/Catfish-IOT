@@ -1,75 +1,886 @@
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
-    <meta charset="UTF-8">
-    <title>IoT Fish Pond Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        body { font-family: sans-serif; background: #f4f7f6; margin: 0; padding: 20px; text-align: center; }
-        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        .btn-group { margin: 20px 0; }
-        button { padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border: none; border-radius: 5px; color: white; margin: 0 10px; }
-        .btn-on { background-color: #28a745; }
-        .btn-off { background-color: #dc3545; }
-        .chart-container { position: relative; height: 300px; width: 100%; margin-top: 20px; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>🌊 ระบบควบคุมคุณภาพน้ำอัจฉริยะ</h1>
-        <p>แสดงผลค่า pH, อุณหภูมิ และความเป็นพิษของแอมโมเนีย (NH_3)</p>
-        
-        <div class="btn-group">
-            <button class="btn-on" onclick="sendControl('ON')"> เปิดกังหันน้ำ</button>
-            <button class="btn-off" onclick="sendControl('OFF')"> ปิดกังหันน้ำ</button>
-        </div>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1220">
+  <title>Catfish-IOT | Water Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-        <div class="chart-container">
-            <canvas id="waterChart"></canvas>
-        </div>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080e19;
+      --panel: #111b2b;
+      --line: #223149;
+      --text: #e8eef8;
+      --muted: #8fa1b9;
+      --cyan: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #fb7185;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background:
+        radial-gradient(ellipse at 15% 0%, #12304a 0, transparent 35%),
+        var(--bg);
+      font-family: Inter, "Segoe UI", Tahoma, sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1400px;
+      margin: auto;
+      padding: 30px 26px 46px;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg,#0ea5e9,#2563eb);
+      display: grid;
+      place-items: center;
+      font-size: 23px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: var(--cyan);
+      font-weight: 800;
+    }
+
+    .brand h1 {
+      font-size: 22px;
+      margin: 3px 0 0;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .pill {
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      padding: 8px 12px;
+      background: var(--panel);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      margin-right: 7px;
+    }
+
+    .dot.live {
+      background: var(--green);
+      box-shadow: 0 0 10px #34d39988;
+    }
+
+    .dot.bad { background: var(--red); }
+
+    .heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      margin: 10px 0 18px;
+      gap: 14px;
+    }
+
+    .heading h2 {
+      font-size: 25px;
+      margin: 0 0 5px;
+    }
+
+    .heading p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .updated {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3,minmax(0,1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: linear-gradient(145deg,#121e30,#0e1827);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 14px 36px #0005;
+      min-width: 0;
+    }
+
+    .metric-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .metric-icon {
+      width: 35px;
+      height: 35px;
+      border-radius: 11px;
+      background: #1b3046;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+    }
+
+    .value {
+      font-size: 34px;
+      font-weight: 750;
+      letter-spacing: -1px;
+      margin: 18px 0 5px;
+    }
+
+    .unit {
+      font-size: 14px;
+      color: var(--muted);
+      font-weight: 500;
+      letter-spacing: 0;
+    }
+
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0,1.7fr) minmax(300px,1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .card-head h3 {
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .card-head p {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 5px 0 0;
+    }
+
+    .chart-box {
+      height: 310px;
+      position: relative;
+    }
+
+    .tag {
+      font-size: 11px;
+      border: 1px solid var(--line);
+      padding: 6px 9px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+
+    .condition {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 13px;
+      background: #0b1523;
+      border: 1px solid var(--line);
+      margin-bottom: 16px;
+    }
+
+    .condition-icon { font-size: 22px; }
+
+    .condition strong {
+      display: block;
+      font-size: 14px;
+    }
+
+    .condition small {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      letter-spacing: 1.3px;
+      color: var(--muted);
+      font-weight: 800;
+      margin: 20px 0 10px;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .mode {
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      padding: 12px;
+      background: #0b1523;
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    .mode.active {
+      border-color: var(--cyan);
+      background: #10263a;
+    }
+
+    .mode small {
+      display: block;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .control-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: 0;
+      border-radius: 11px;
+      padding: 13px 10px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      color: #06111e;
+    }
+
+    .btn:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .on { background: var(--green); }
+
+    .off {
+      background: var(--red);
+      color: #250710;
+    }
+
+    .note {
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--muted);
+      margin: 12px 0 0;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid #1d2a3d;
+    }
+
+    .status-line:last-child { border-bottom: 0; }
+
+    .status-line span:first-child { color: var(--muted); }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 13px;
+      border-radius: 12px;
+      background: #0b1523;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .alert b {
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 12px;
+      padding: 14px 0;
+    }
+
+    .footer {
+      text-align: center;
+      color: #63758e;
+      font-size: 11px;
+      margin-top: 25px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      background: #17263a;
+      border: 1px solid #2b4564;
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      max-width: 360px;
+      display: none;
+      z-index: 5;
+    }
+
+    .toast.show { display: block; }
+
+    @media(max-width:900px) {
+      .main-grid,.bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    @media(max-width:620px) {
+      .wrap { padding: 20px 14px; }
+      .top { align-items: flex-start; }
+      .top-right {
+        flex-direction: column;
+        align-items: flex-end;
+      }
+      .metrics { grid-template-columns: 1fr; }
+      .value { font-size: 30px; }
+      .heading {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .chart-box { height: 270px; }
+    }
+  </style>
+</head>
+
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🐟</div>
+      <div>
+        <div class="eyebrow">CATFISH-IOT SYSTEM</div>
+        <h1>Water Quality Monitor</h1>
+      </div>
     </div>
 
-    <script>
-        const ctx = document.getElementById('waterChart').getContext('2d');
-        const waterChart = new Chart(ctx, {
-            type: 'line',
-            data: { labels: [], datasets: [
-                { label: 'pH', borderColor: 'rgb(75, 192, 192)', data: [], yAxisID: 'y' },
-                { label: 'Temp (°C)', borderColor: 'rgb(255, 99, 132)', data: [], yAxisID: 'y1' },
-                { label: 'NH3 (mg/L)', borderColor: 'rgb(255, 159, 64)', data: [], yAxisID: 'y1' }
-            ]},
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    y: { type: 'linear', position: 'left', min: 0, max: 14 },
-                    y1: { type: 'linear', position: 'right', min: 0, max: 35, grid: { drawOnChartArea: false } }
-                }
+    <div class="top-right">
+      <span class="pill">
+        <i id="connectionDot" class="dot"></i>
+        <span id="connectionText">กำลังเชื่อมต่อ...</span>
+      </span>
+      <span class="pill">RASPBERRY PI · ESP32</span>
+    </div>
+  </header>
+
+  <section class="heading">
+    <div>
+      <h2>ภาพรวมคุณภาพน้ำ</h2>
+      <p>ติดตามค่าคุณภาพน้ำและควบคุมกังหันน้ำในบ่อเลี้ยงปลา</p>
+    </div>
+    <div class="updated">
+      อัปเดตล่าสุด: <span id="lastUpdated">ยังไม่มีข้อมูล</span>
+    </div>
+  </section>
+
+  <section class="metrics">
+
+    <article class="card">
+      <div class="metric-top">
+        <span>ค่าความเป็นกรด-ด่าง</span>
+        <span class="metric-icon">⚗️</span>
+      </div>
+      <div class="value" id="phValue">— <span class="unit">pH</span></div>
+      <div class="sub">ช่วงสเกล 0–14</div>
+    </article>
+
+    <article class="card">
+      <div class="metric-top">
+        <span>อุณหภูมิน้ำ</span>
+        <span class="metric-icon">🌡️</span>
+      </div>
+      <div class="value" id="tempValue">— <span class="unit">°C</span></div>
+      <div class="sub">อุณหภูมิที่อ่านได้จากเซนเซอร์</div>
+    </article>
+
+    <article class="card">
+      <div class="metric-top">
+        <span>แอมโมเนียอิสระโดยประมาณ</span>
+        <span class="metric-icon">🧪</span>
+      </div>
+      <div class="value" id="nh3Value">— <span class="unit">mg/L</span></div>
+      <div class="sub">ค่าคำนวณจากสูตรใน Backend ไม่ใช่การวัดโดยตรง</div>
+    </article>
+
+  </section>
+
+  <section class="main-grid">
+
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h3>Water Quality History</h3>
+          <p>กราฟข้อมูลย้อนหลังจากฐานข้อมูล</p>
+        </div>
+        <span class="tag">ล่าสุด 20 รายการ</span>
+      </div>
+      <div class="chart-box">
+        <canvas id="waterChart"></canvas>
+      </div>
+    </article>
+
+    <article class="card">
+
+      <div class="card-head">
+        <div>
+          <h3>ระบบควบคุมกังหันน้ำ</h3>
+          <p>ส่งคำสั่งผ่าน MQTT ไปยัง ESP32</p>
+        </div>
+        <span class="tag">CONTROL</span>
+      </div>
+
+      <div class="condition">
+        <span class="condition-icon" id="conditionIcon">⏳</span>
+        <div>
+          <strong id="conditionTitle">รอข้อมูลคุณภาพน้ำ</strong>
+          <small id="conditionDetail">ระบบจะแสดงสถานะเมื่อได้รับข้อมูล</small>
+        </div>
+      </div>
+
+      <div class="section-label">CONTROL MODE</div>
+
+      <div class="mode-row">
+        <div class="mode active">
+          <b>Manual</b>
+          <small>ควบคุมผ่านปุ่มด้านล่าง</small>
+        </div>
+        <div class="mode" style="opacity:.55">
+          <b>Auto</b>
+          <small>ยังไม่เชื่อม API โหมดอัตโนมัติ</small>
+        </div>
+      </div>
+
+      <div class="control-buttons">
+        <button class="btn on" id="onBtn" onclick="sendControl('ON')">
+          เปิดกังหันน้ำ
+        </button>
+        <button class="btn off" id="offBtn" onclick="sendControl('OFF')">
+          ปิดกังหันน้ำ
+        </button>
+      </div>
+
+      <p class="note">
+        หมายเหตุ: Backend ปัจจุบันตอบกลับเมื่อส่งคำสั่ง MQTT เท่านั้น
+        ยังไม่มีการยืนยันสถานะรีเลย์/มอเตอร์จาก ESP32
+        จึงไม่แสดงว่าเครื่องกำลังทำงานจริง
+      </p>
+
+      <div class="section-label">SYSTEM STATUS</div>
+
+      <div class="status-line">
+        <span>การรับข้อมูล</span>
+        <b id="dataStatus">รอข้อมูล</b>
+      </div>
+
+      <div class="status-line">
+        <span>โหมดอัตโนมัติ</span>
+        <b style="color:var(--amber)">ยังไม่พร้อมใช้งาน</b>
+      </div>
+
+      <div class="status-line">
+        <span>Manual Override</span>
+        <b style="color:var(--amber)">ยังไม่มีระบบบันทึกสถานะ</b>
+      </div>
+
+    </article>
+  </section>
+
+  <section class="bottom-grid">
+
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h3>Water Condition</h3>
+          <p>การประเมินตามเงื่อนไขที่มีอยู่ใน Backend ปัจจุบัน</p>
+        </div>
+      </div>
+
+      <div id="conditionPanel" class="alert">
+        <span>ℹ️</span>
+        <div>
+          <b>รอข้อมูล</b>
+          เมื่อได้รับข้อมูล ระบบจะแสดงผลการประเมินที่นี่
+        </div>
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card-head">
+        <div>
+          <h3>Activity Log</h3>
+          <p>เหตุการณ์จากการใช้งานหน้าเว็บนี้</p>
+        </div>
+      </div>
+      <div id="activityLog">
+        <div class="empty">ยังไม่มีกิจกรรม</div>
+      </div>
+    </article>
+
+  </section>
+
+  <div class="footer">
+    CATFISH-IOT · Water Quality Monitoring Dashboard
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  let chart;
+  const logItems = [];
+
+  function log(message) {
+    const now = new Date().toLocaleTimeString('th-TH');
+
+    logItems.unshift({now, message});
+    logItems.splice(5);
+
+    $('activityLog').innerHTML = logItems.map(x =>
+      `<div class="status-line">
+        <span>${x.now}</span>
+        <b>${escapeHtml(x.message)}</b>
+      </div>`
+    ).join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    }[c]));
+  }
+
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').classList.add('show');
+
+    setTimeout(() => {
+      $('toast').classList.remove('show');
+    }, 3500);
+  }
+
+  function setConnection(ok, text) {
+    $('connectionDot').className =
+      'dot ' + (ok ? 'live' : 'bad');
+
+    $('connectionText').textContent = text;
+
+    $('dataStatus').textContent =
+      ok ? 'เชื่อมต่อ API ได้' : 'ไม่สามารถดึงข้อมูลได้';
+  }
+
+  function initChart() {
+    const ctx = $('waterChart').getContext('2d');
+
+    chart = new Chart(ctx, {
+      type: 'line',
+
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'pH',
+            data: [],
+            borderColor: '#38bdf8',
+            backgroundColor: '#38bdf822',
+            yAxisID: 'y',
+            tension: .35,
+            pointRadius: 2,
+            borderWidth: 2
+          },
+          {
+            label: 'Temperature (°C)',
+            data: [],
+            borderColor: '#a78bfa',
+            yAxisID: 'y1',
+            tension: .35,
+            pointRadius: 2,
+            borderWidth: 2
+          },
+          {
+            label: 'NH₃ (mg/L)',
+            data: [],
+            borderColor: '#fbbf24',
+            yAxisID: 'y2',
+            tension: .35,
+            pointRadius: 2,
+            borderWidth: 2
+          }
+        ]
+      },
+
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+
+        interaction: {
+          mode: 'index',
+          intersect: false
+        },
+
+        plugins: {
+          legend: {
+            labels: {
+              color: '#a9bad0',
+              usePointStyle: true,
+              boxWidth: 7,
+              font: {size: 11}
             }
-        });
+          }
+        },
 
-        function updateData() {
-            fetch('/api/data')
-                .then(res => res.json())
-                .then(data => {
-                    waterChart.data.labels = data.map(d => d.time.split(' ')[1]);
-                    waterChart.data.datasets[0].data = data.map(d => d.ph);
-                    waterChart.data.datasets[1].data = data.map(d => d.temp);
-                    waterChart.data.datasets[2].data = data.map(d => d.nh3);
-                    waterChart.update();
-                });
+        scales: {
+          x: {
+            ticks: {
+              color: '#8093ac',
+              maxRotation: 0
+            },
+            grid: {color: '#223149'}
+          },
+
+          y: {
+            position: 'left',
+            min: 0,
+            max: 14,
+            ticks: {color: '#38bdf8'},
+            grid: {color: '#223149'}
+          },
+
+          y1: {
+            position: 'right',
+            ticks: {color: '#a78bfa'},
+            grid: {drawOnChartArea: false}
+          },
+
+          y2: {
+            display: false,
+            position: 'right',
+            beginAtZero: true
+          }
         }
+      }
+    });
+  }
 
-        function sendControl(action) {
-            fetch('/control/' + action)
-                .then(res => res.json())
-                .then(response => {
-                    alert('ส่งคำสั่ง ' + response.action + ' สำเร็จ!');
-                });
-        }
+  function updateCondition(latest) {
+    if (!latest) return;
 
-        setInterval(updateData, 5000); // อัปเดตข้อมูลทุกๆ 5 วินาที
-        updateData();
-    </script>
+    const nh3 = Number(latest.nh3);
+
+    if (!Number.isFinite(nh3)) return;
+
+    // ใช้เกณฑ์เดิมที่พบใน app.py เท่านั้น
+    if (nh3 > 0.05) {
+
+      $('conditionIcon').textContent = '⚠️';
+      $('conditionTitle').textContent = 'พบค่า NH₃ เกินเกณฑ์เดิม';
+      $('conditionDetail').textContent =
+        'NH₃ มากกว่า 0.05 mg/L';
+
+      $('conditionPanel').innerHTML =
+        '<span>⚠️</span><div>' +
+        '<b>Warning ตามเงื่อนไขใน Backend</b>' +
+        'ค่า NH₃ มากกว่า 0.05 mg/L — ' +
+        'เป็นเงื่อนไขเดิมในโค้ด ไม่ใช่การยืนยันว่าเหมาะกับปลาทุกกรณี' +
+        '</div>';
+
+    } else {
+
+      $('conditionIcon').textContent = '✅';
+      $('conditionTitle').textContent = 'NH₃ ต่ำกว่าเกณฑ์เดิม';
+      $('conditionDetail').textContent =
+        'ไม่เข้าเงื่อนไข NH₃ > 0.05 mg/L';
+
+      $('conditionPanel').innerHTML =
+        '<span>✅</span><div>' +
+        '<b>ไม่เข้าเงื่อนไขแจ้งเตือนเดิม</b>' +
+        'ค่า NH₃ ไม่เกิน 0.05 mg/L ' +
+        'ตามเงื่อนไขใน Backend ปัจจุบัน' +
+        '</div>';
+    }
+  }
+
+  async function updateData() {
+    try {
+
+      const res = await fetch('/api/data', {
+        cache: 'no-store'
+      });
+
+      if (!res.ok) {
+        throw new Error('HTTP ' + res.status);
+      }
+
+      const data = await res.json();
+
+      setConnection(true, 'API Connected');
+
+      $('lastUpdated').textContent =
+        new Date().toLocaleTimeString('th-TH');
+
+      if (!Array.isArray(data) || data.length === 0) {
+
+        $('phValue').innerHTML =
+          '— <span class="unit">pH</span>';
+
+        $('tempValue').innerHTML =
+          '— <span class="unit">°C</span>';
+
+        $('nh3Value').innerHTML =
+          '— <span class="unit">mg/L</span>';
+
+        return;
+      }
+
+      const d = data[data.length - 1];
+
+      $('phValue').innerHTML =
+        `${Number(d.ph).toFixed(2)} <span class="unit">pH</span>`;
+
+      $('tempValue').innerHTML =
+        `${Number(d.temp).toFixed(1)} <span class="unit">°C</span>`;
+
+      $('nh3Value').innerHTML =
+        `${Number(d.nh3).toFixed(4)} <span class="unit">mg/L</span>`;
+
+      chart.data.labels = data.map(x =>
+        String(x.time || '').split(' ')[1] || x.time
+      );
+
+      chart.data.datasets[0].data =
+        data.map(x => x.ph);
+
+      chart.data.datasets[1].data =
+        data.map(x => x.temp);
+
+      chart.data.datasets[2].data =
+        data.map(x => x.nh3);
+
+      chart.update('none');
+
+      updateCondition(d);
+
+    } catch (e) {
+
+      setConnection(false, 'API Offline');
+
+      console.error('Dashboard update failed:', e);
+    }
+  }
+
+  async function sendControl(action) {
+
+    $('onBtn').disabled = true;
+    $('offBtn').disabled = true;
+
+    try {
+
+      const res = await fetch('/control/' + action, {
+        method: 'GET',
+        cache: 'no-store'
+      });
+
+      const result = await res.json();
+
+      if (!res.ok || result.status !== 'success') {
+        throw new Error(
+          result.message || 'ส่งคำสั่งไม่สำเร็จ'
+        );
+      }
+
+      const msg =
+        `ส่งคำสั่ง ${action === 'ON' ? 'เปิด' : 'ปิด'} ` +
+        'กังหันน้ำไปยัง Backend แล้ว ' +
+        '(ยังไม่ยืนยันสถานะอุปกรณ์)';
+
+      toast(msg);
+      log(msg);
+
+    } catch (e) {
+
+      toast('ส่งคำสั่งไม่สำเร็จ: ' + e.message);
+      log('คำสั่ง ' + action + ' ล้มเหลว');
+
+    } finally {
+
+      $('onBtn').disabled = false;
+      $('offBtn').disabled = false;
+    }
+  }
+
+  initChart();
+  updateData();
+
+  // ดึงข้อมูลใหม่ทุก 5 วินาที
+  setInterval(updateData, 5000);
+
+</script>
 </body>
 </html>
