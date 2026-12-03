@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>IoT Fish Pond Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: sans-serif; background: #f4f7f6; margin: 0; padding: 20px; text-align: center; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .btn-group { margin: 20px 0; }
+        button { padding: 12px 24px; font-size: 16px; font-weight: bold; cursor: pointer; border: none; border-radius: 5px; color: white; margin: 0 10px; }
+        .btn-on { background-color: #28a745; }
+        .btn-off { background-color: #dc3545; }
+        .chart-container { position: relative; height: 300px; width: 100%; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌊 ระบบควบคุมคุณภาพน้ำอัจฉริยะ</h1>
+        <p>แสดงผลค่า pH, อุณหภูมิ และความเป็นพิษของแอมโมเนีย (NH_3)</p>
+        
+        <div class="btn-group">
+            <button class="btn-on" onclick="sendControl('ON')"> เปิดกังหันน้ำ</button>
+            <button class="btn-off" onclick="sendControl('OFF')"> ปิดกังหันน้ำ</button>
+        </div>
+
+        <div class="chart-container">
+            <canvas id="waterChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('waterChart').getContext('2d');
+        const waterChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [
+                { label: 'pH', borderColor: 'rgb(75, 192, 192)', data: [], yAxisID: 'y' },
+                { label: 'Temp (°C)', borderColor: 'rgb(255, 99, 132)', data: [], yAxisID: 'y1' },
+                { label: 'NH3 (mg/L)', borderColor: 'rgb(255, 159, 64)', data: [], yAxisID: 'y1' }
+            ]},
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { type: 'linear', position: 'left', min: 0, max: 14 },
+                    y1: { type: 'linear', position: 'right', min: 0, max: 35, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+
+        function updateData() {
+            fetch('/api/data')
+                .then(res => res.json())
+                .then(data => {
+                    waterChart.data.labels = data.map(d => d.time.split(' ')[1]);
+                    waterChart.data.datasets[0].data = data.map(d => d.ph);
+                    waterChart.data.datasets[1].data = data.map(d => d.temp);
+                    waterChart.data.datasets[2].data = data.map(d => d.nh3);
+                    waterChart.update();
+                });
+        }
+
+        function sendControl(action) {
+            fetch('/control/' + action)
+                .then(res => res.json())
+                .then(response => {
+                    alert('ส่งคำสั่ง ' + response.action + ' สำเร็จ!');
+                });
+        }
+
+        setInterval(updateData, 5000); // อัปเดตข้อมูลทุกๆ 5 วินาที
+        updateData();
+    </script>
+</body>
+</html>
